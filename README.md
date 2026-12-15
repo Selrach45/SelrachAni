@@ -3,63 +3,79 @@
 <h1 align="center">SelrachAni</h1>
 
 <p align="center">
-Central de mídia pessoal para animes e filmes: biblioteca, player, servidor de streaming e nuvem própria.<br>
-App desktop em Tauri v2 + React + Rust, com acesso pelo iPhone e legendas geradas por IA.
+Plataforma de streaming multiplataforma de anime, filmes e séries.<br>
+Apps para Windows, Android, iPhone e Fire TV, com dois backends serverless e legendas geradas por IA.
 </p>
 
-<p align="center"><img src="docs/inicio.jpg" alt="Tela inicial do SelrachAni"></p>
+<p align="center"><img src="docs/inicio.jpg" alt="Tela inicial do SelrachAni no PC"></p>
 
-> **Vitrine do projeto.** O SelrachAni é um projeto pessoal e o código-fonte não é público. Este repositório mostra o que ele faz e como foi construído.
+> **Vitrine do projeto.** O SelrachAni é um projeto pessoal, de uso privado por um grupo fechado de usuários (cadastro só por convite), e o código-fonte não é público. Este repositório mostra o que ele faz e como foi construído.
 
 ---
 
-## O que ele faz
+## Visão geral
 
-- **Biblioteca unificada:** organiza pastas locais e fontes na nuvem em coleções, temporadas e filmes, com capas, sinopses e metadados do AniList.
-- **Player próprio:** player interno com legendas, faixas de áudio, "continuar assistindo" sincronizado entre dispositivos e controles de avanço precisos.
-- **Servidor de mídia:** transcodificação com FFmpeg acelerada por GPU NVIDIA (NVENC), streaming adaptativo, remux sem perda e legendas convertidas para cada dispositivo.
-- **Acesso remoto:** servidor de streaming com proxy remoto, para assistir fora de casa e no iPhone como app web instalável (PWA).
-- **Legendas com IA:** pipeline que traduz legendas para português com a API do Gemini, usando o áudio e o contexto da obra (sinopse, personagens e um glossário salvo por título), mantendo tempos e posições originais. Se a IA falhar, um tradutor de reserva assume sem deixar episódio sem legenda.
-- **Nuvem própria:** catálogo e sincronização em Cloudflare Workers + KV, com migração de dados resiliente, e integração com Google Drive e AWS.
-- **Contas e comunidade:** perfis, conta AniList vinculada, calendário de lançamentos, episódios da semana e painel de comunidade por episódio.
-- **Atualizações:** atualizador interno do app e scripts de publicação para PC e iPhone.
+| Cliente | Tecnologia | Versão |
+|---|---|---|
+| **Windows** | Tauri 2 + React + Rust, player mpv embutido | 6.8 |
+| **Android** | Tauri 2 Android + React + Rust + Kotlin nativo | 6.8 |
+| **iPhone** | Web app instalável (PWA) | 6.7 |
+| **Fire TV** | Tauri 2 (Android TV) + React + Kotlin/Media3 | 1.1 (em desenvolvimento) |
 
-## Números
+Os apps compartilham a mesma base em React/TypeScript. Boa parte dos serviços é idêntica entre PC e Android, e cada plataforma tem suas partes nativas.
 
-- ~**49.000 linhas** de código (TypeScript, Rust e JavaScript) nas partes principais.
-- **15 telas** e **32 componentes** de interface.
-- **70+ scripts de teste** automatizados: streaming, legendas, performance, NVENC, nuvem e regressões do PC.
-- Versão atual **5.1.x**, com desenvolvimento contínuo.
+## Destaques técnicos
+
+**Player de vídeo próprio**
+- **PC:** mpv embutido na janela do app, controlado por IPC, com interface própria em Lua. Um modo experimental compõe a página web por cima do vídeo (WebView2 DirectComposition), com forks modificados do wry e do tao.
+- **Android:** Media3/ExoPlayer com fallback para LibVLC em formatos difíceis (HEVC 10-bit, legendas ASS), PiP e gestos.
+- **Upscale em GPU:** shaders Anime4K e NVIDIA RTX Video Super Resolution no PC. No Android, shader próprio (Catmull-Rom + nitidez) no Media3 e no VLC via EGL.
+- **Áudio espacial:** convolução HRIR para fones nos dois apps. No Android usa FFT particionada em Kotlin, com uma ponte de áudio nativa Rust/JNI para o LibVLC.
+
+**Backend serverless**
+- **Catálogo (Cloudflare Workers + KV + Workers AI):** serve ~2.900 episódios armazenados no Google Drive, com identificação automática via AniList/MyAnimeList e reindexação incremental.
+- **Criptografia própria:** AES-GCM nos nomes e AES-CTR parcial no conteúdo, desenhada para caber no limite de CPU do plano gratuito.
+- **Contas e sincronização (AWS Lambda + API Gateway + DynamoDB, via SAM):** contas com scrypt e cadastro por convite de uso único, permissões por papel, e sincronização de progresso e listas entre aparelhos com merge por chave e proteção contra apagão em massa.
+
+**Automação com IA**
+- **Robô agendado:** acompanha o calendário de lançamentos (AniList), atende pedidos dos usuários, valida as faixas com ffprobe e publica no catálogo com barra de progresso nos apps.
+- **Legendas em português com IA multimodal:** o Gemini recebe o áudio original, a legenda de referência e o contexto da obra (sinopse, personagens e glossário por título). Se falhar, um LLM no Cloudflare assume como reserva.
+
+**Integrações e operação**
+- **Integrações:** AniList (OAuth + GraphQL), TMDB, MangaDex e Discord (Rich Presence com OAuth PKCE).
+- **Atualização automática:** dentro dos apps, distribuída por S3, com verificação SHA-256.
+- **Estabilidade:** proteção contra travamento do WebView e telemetria de erros com remoção de segredos.
+- **Desempenho:** tarefas longas na inicialização do PC caíram de 1,7 s para 0,2 s. A abertura do Android caiu de 57 s para 4 s.
 
 ## Arquitetura
 
 ```mermaid
 flowchart LR
-    subgraph Desktop["App desktop (Tauri v2)"]
-        UI[React 19 + TypeScript<br>Tailwind] --> Core[Núcleo Rust<br>janelas · arquivos · processos]
+    subgraph Clientes
+        PC[Windows<br>Tauri + mpv]
+        AND[Android<br>Tauri + Kotlin]
+        TV[Fire TV<br>Tauri + Media3]
+        IOS[iPhone<br>PWA]
     end
-    Core --> MS[Servidor de mídia<br>Node.js + FFmpeg NVENC]
-    MS --> SS[Servidor de streaming<br>+ proxy remoto]
-    SS --> Phone[iPhone<br>PWA]
-    MS --> Subs[Pipeline de legendas<br>Gemini + reserva]
-    UI <--> Cloud[(Nuvem<br>Cloudflare Workers + KV)]
-    Cloud <--> AL[AniList API]
-    MS <--> Drive[Google Drive / AWS]
+    Clientes --> CF[Catálogo e streaming<br>Cloudflare Workers + KV + AI]
+    Clientes --> AWS[Contas e sincronização<br>AWS Lambda + DynamoDB]
+    CF --> Drive[(Google Drive<br>conteúdo criptografado)]
+    CF <--> Meta[AniList · MyAnimeList · TMDB]
+    Robo[Robô de catálogo<br>Node.js + Gemini] --> Drive
+    Robo --> CF
 ```
 
-| Camada | Tecnologia |
-|---|---|
-| Interface | React 19, TypeScript, Tailwind CSS, Vite, listas virtualizadas para catálogos grandes |
-| Desktop | Tauri v2 com núcleo em Rust (APIs do Windows, controle de processos, protocolo de assets) |
-| Mídia | Node.js + FFmpeg: transcodificação NVENC, streaming adaptativo, remux e conversão de legendas |
-| Remoto | Servidor de streaming com proxy e acesso externo; PWA para iPhone |
-| Nuvem | Cloudflare Workers + KV (Wrangler), Google Apps Script, AWS |
-| IA | API do Gemini para tradução de legendas com contexto e glossário |
-| Testes | Scripts Node para streaming, legendas e performance; testes nativos em Rust (cargo test) |
+## Números
+
+- **4 clientes:** Windows, Android, iPhone e Fire TV.
+- **2 backends em nuvem:** Cloudflare e AWS.
+- **~190 títulos e ~2.900 episódios** no catálogo.
+- **Dezenas de versões publicadas** entre outubro e dezembro de 2026 (5.1 → 6.8).
+- **Custo de infraestrutura:** planos gratuitos (Cloudflare Workers, AWS free tier, Gemini), mais o Google Drive.
 
 ## Stack
 
-TypeScript · React 19 · Tailwind · Vite · Rust · Tauri v2 · Node.js · FFmpeg · Cloudflare Workers · AniList GraphQL · Gemini API
+Rust · TypeScript · React · Vite · Tailwind · Tauri 2 · Kotlin · Media3/ExoPlayer · LibVLC · mpv · Lua · OpenGL ES/EGL · Node.js · Cloudflare Workers/KV/Workers AI · AWS Lambda/DynamoDB/API Gateway/S3/SAM · Google Drive API · FFmpeg · Gemini API · AniList GraphQL · TMDB
 
 ## Autor
 
