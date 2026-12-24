@@ -19,8 +19,8 @@ Apps para Windows, Android, iPhone e Fire TV, com dois backends serverless e leg
 |---|---|---|
 | **Windows** | Tauri 2 + React + Rust, player mpv embutido | 6.8 |
 | **Android** | Tauri 2 Android + React + Rust + Kotlin nativo | 6.8 |
-| **iPhone** | Web app instalável (PWA) | 6.7 |
-| **Fire TV** | Tauri 2 (Android TV) + React + Kotlin/Media3 | 1.1 (em desenvolvimento) |
+| **iPhone** | Web app instalável (PWA) | 6.8 |
+| **Fire TV** | Tauri 2 (Android TV) + React + Kotlin/Media3 | 1.2 |
 
 Os apps compartilham a mesma base em React/TypeScript. Boa parte dos serviços é idêntica entre PC e Android, e cada plataforma tem suas partes nativas.
 
@@ -29,7 +29,7 @@ Os apps compartilham a mesma base em React/TypeScript. Boa parte dos serviços �
 **Player de vídeo próprio**
 - **PC:** mpv embutido na janela do app, controlado por IPC, com interface própria em Lua. Um modo experimental compõe a página web por cima do vídeo (WebView2 DirectComposition), com forks modificados do wry e do tao.
 - **Android:** Media3/ExoPlayer com fallback para LibVLC em formatos difíceis (HEVC 10-bit, legendas ASS), PiP e gestos.
-- **Upscale em GPU:** shaders Anime4K e NVIDIA RTX Video Super Resolution no PC. No Android, shader próprio (Catmull-Rom + nitidez) no Media3 e no VLC via EGL.
+- **SSR, upscale próprio:** redes neurais treinadas para o app em PyTorch e convertidas em shaders GLSL. No PC há um modo para anime, com níveis Ultra, Médio e Baixo e traço Nítido, e outro para filmes e séries. O player mede a placa de vídeo e baixa o nível sozinho se começar a perder quadros. O Android tem redes menores, próprias para o celular. No teste de fidelidade, o SSR supera o Anime4K em baixa resolução e em 1080p.
 - **Áudio espacial:** convolução HRIR para fones nos dois apps. No Android usa FFT particionada em Kotlin, com uma ponte de áudio nativa Rust/JNI para o LibVLC.
 
 **Backend serverless**
@@ -41,11 +41,19 @@ Os apps compartilham a mesma base em React/TypeScript. Boa parte dos serviços �
 - **Robô agendado:** acompanha o calendário de lançamentos (AniList), atende pedidos dos usuários, valida as faixas com ffprobe e publica no catálogo com barra de progresso nos apps.
 - **Legendas em português com IA multimodal:** o Gemini recebe o áudio original, a legenda de referência e o contexto da obra (sinopse, personagens e glossário por título). Se falhar, um LLM no Cloudflare assume como reserva.
 
+**Biblioteca e leitura**
+- **Perfil unificado:** junta o que foi assistido em todas as fontes com a lista do AniList, sem repetir obras com nome em japonês e em inglês.
+- **Leitor:** mangás e novels, com arquivos próprios em PDF e ZIP.
+
 **Integrações e operação**
 - **Integrações:** AniList (OAuth + GraphQL), TMDB, MangaDex e Discord (Rich Presence com OAuth PKCE).
 - **Atualização automática:** dentro dos apps, distribuída por S3, com verificação SHA-256.
 - **Estabilidade:** proteção contra travamento do WebView e telemetria de erros com remoção de segredos.
 - **Desempenho:** tarefas longas na inicialização do PC caíram de 1,7 s para 0,2 s. A abertura do Android caiu de 57 s para 4 s.
+
+### SSR em cenas reais
+
+<p align="center"><img src="docs/ssr.jpg" alt="Comparação entre vídeo original, Anime4K e SSR em cenas de animes em 720p"></p>
 
 ## Arquitetura
 
@@ -75,7 +83,7 @@ flowchart LR
 
 ## Stack
 
-Rust · TypeScript · React · Vite · Tailwind · Tauri 2 · Kotlin · Media3/ExoPlayer · LibVLC · mpv · Lua · OpenGL ES/EGL · Node.js · Cloudflare Workers/KV/Workers AI · AWS Lambda/DynamoDB/API Gateway/S3/SAM · Google Drive API · FFmpeg · Gemini API · AniList GraphQL · TMDB
+Rust · TypeScript · React · Vite · Tailwind · Tauri 2 · Kotlin · Media3/ExoPlayer · LibVLC · mpv · Lua · GLSL · PyTorch · OpenGL ES/EGL · Node.js · Cloudflare Workers/KV/Workers AI · AWS Lambda/DynamoDB/API Gateway/S3/SAM · Google Drive API · FFmpeg · Gemini API · AniList GraphQL · TMDB
 
 ## Autor
 
