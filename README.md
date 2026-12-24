@@ -29,7 +29,7 @@ Os apps compartilham a mesma base em React/TypeScript. Boa parte dos serviços �
 **Player de vídeo próprio**
 - **PC:** mpv embutido na janela do app, controlado por IPC, com interface própria em Lua. Um modo experimental compõe a página web por cima do vídeo (WebView2 DirectComposition), com forks modificados do wry e do tao.
 - **Android:** Media3/ExoPlayer com fallback para LibVLC em formatos difíceis (HEVC 10-bit, legendas ASS), PiP e gestos.
-- **SSR, upscale próprio:** redes neurais treinadas para o app em PyTorch e convertidas em shaders GLSL. No PC há um modo para anime, com níveis Ultra, Médio e Baixo e traço Nítido, e outro para filmes e séries. O player mede a placa de vídeo e baixa o nível sozinho se começar a perder quadros. O Android tem redes menores, próprias para o celular. No teste de fidelidade, o SSR supera o Anime4K em baixa resolução e em 1080p.
+- **[SSR](https://github.com/Selrach45/SSR), upscale próprio e de código aberto:** redes neurais treinadas para o app em PyTorch e convertidas em shaders GLSL. No PC há um modo para anime, com níveis Ultra, Médio e Baixo e traço Nítido, e outro para filmes e séries. O player mede a placa de vídeo e baixa o nível sozinho se começar a perder quadros. O Android tem redes menores, próprias para o celular. No teste de fidelidade, o SSR supera o Anime4K em baixa resolução e em 1080p.
 - **Áudio espacial:** convolução HRIR para fones nos dois apps. No Android usa FFT particionada em Kotlin, com uma ponte de áudio nativa Rust/JNI para o LibVLC.
 
 **Backend serverless**
@@ -54,6 +54,8 @@ Os apps compartilham a mesma base em React/TypeScript. Boa parte dos serviços �
 ### SSR em cenas reais
 
 <p align="center"><img src="docs/ssr.jpg" alt="Comparação entre vídeo original, Anime4K e SSR em cenas de animes em 720p"></p>
+
+Os shaders, as medidas e mais comparações estão no [repositório do SSR](https://github.com/Selrach45/SSR).
 
 ## Arquitetura
 
